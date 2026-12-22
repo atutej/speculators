@@ -701,6 +701,7 @@ def main(cfg: TrainConfig):  # noqa: C901
         max_retries=args.max_retries,
         generation_validation_retries=args.generation_validation_retries,
         max_consecutive_generation_failures=args.max_consecutive_generation_failures,
+        generation_lookahead=args.generation_lookahead,
         hidden_size=hidden_size,
         num_target_layers=num_target_layers,
         num_workers=args.num_workers,

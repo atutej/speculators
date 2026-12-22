@@ -27,9 +27,12 @@ Adapted from https://github.com/imoneoi/multipack_sampler.
 # Standard
 import warnings
 from heapq import heapreplace
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from speculators.train.generation_lookahead import GenerationLookahead
 
 # Third Party
 from numpy.typing import ArrayLike, NDArray
@@ -216,10 +219,14 @@ class MultipackDistributedBatchSamplerV2(Sampler):
                 warnings.warn(msg, stacklevel=1)
 
         self._cached_generated_batches = (-1, [])
+        # Set to request each batch's hidden states before the dataloader needs them.
+        self.lookahead: GenerationLookahead | None = None
 
     def __iter__(self):
         batches = self._generate_batches(self.epoch)
-        return iter(batches)
+        if self.lookahead is None:
+            return iter(batches)
+        return self.lookahead.iterate(batches)
 
     def __len__(self):
         batches = self._generate_batches(self.epoch)

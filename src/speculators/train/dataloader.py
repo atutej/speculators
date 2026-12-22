@@ -21,6 +21,7 @@ from speculators.train.distributed import get_dp_rank, get_dp_size
 from speculators.train.distributed_batch_sampler import (
     MultipackDistributedBatchSamplerV2,
 )
+from speculators.train.generation_lookahead import GenerationLookahead
 from speculators.train.noise_transforms import AddUniformNoise
 
 logger = logging.getLogger(__name__)
@@ -58,6 +59,7 @@ def _setup_dataloader(
     prefetch_factor: int | None = 4,
     preprocess: Callable[[BatchType], BatchType] | None = None,
     max_batches: int | None = None,
+    generation_lookahead: int = 0,
 ) -> DataLoader:
     batch_sampler = MultipackDistributedBatchSamplerV2(
         batch_max_length=total_seq_len,
@@ -66,6 +68,8 @@ def _setup_dataloader(
         rank=get_dp_rank(),
         max_batches=max_batches,
     )
+    if generation_lookahead > 0 and isinstance(dataset, ArrowDataset):
+        batch_sampler.lookahead = GenerationLookahead(dataset, generation_lookahead)
     use_workers = num_workers > 0
     return DataLoader(
         dataset,
@@ -108,6 +112,7 @@ def create_train_val_loaders(
     preprocess: Callable[[BatchType], BatchType] | None,
     train_data_ratio: float = 0.9,
     max_train_batches: int | None = None,
+    generation_lookahead: int = 0,
 ) -> tuple[DataLoader, DataLoader]:
     """Create training and validation DataLoaders.
 
@@ -164,6 +169,7 @@ def create_train_val_loaders(
         prefetch_factor=prefetch_factor,
         preprocess=preprocess,
         max_batches=max_train_batches,
+        generation_lookahead=generation_lookahead,
     )
     val_loader = _setup_dataloader(
         val_dataset,
@@ -173,6 +179,7 @@ def create_train_val_loaders(
         num_workers=num_workers,
         prefetch_factor=prefetch_factor,
         preprocess=preprocess,
+        generation_lookahead=generation_lookahead,
     )
 
     return train_loader, val_loader
