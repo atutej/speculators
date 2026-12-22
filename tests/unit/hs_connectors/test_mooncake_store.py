@@ -170,8 +170,8 @@ def test_config_without_local_hostname_resolves_on_each_host(monkeypatch):
     monkeypatch.setenv("MOONCAKE_LOCAL_HOSTNAME", "10.0.0.7")
     assert MooncakeStoreConfig.from_dict({}).local_hostname == "10.0.0.7"
     monkeypatch.delenv("MOONCAKE_LOCAL_HOSTNAME")
-    monkeypatch.setattr("socket.gethostname", lambda: "node-3")
-    monkeypatch.setattr(
-        "socket.gethostbyname", lambda name: {"node-3": "10.0.0.3"}[name]
-    )
-    assert MooncakeStoreConfig.from_dict({}).local_hostname == "10.0.0.3"
+    # The address on the route to the master: loopback for a local master.
+    local = {"master_server_address": "127.0.0.1:50051"}
+    assert MooncakeStoreConfig.from_dict(local).local_hostname == "127.0.0.1"
+    explicit = {**local, "local_hostname": "10.0.0.9"}
+    assert MooncakeStoreConfig.from_dict(explicit).local_hostname == "10.0.0.9"
