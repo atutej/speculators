@@ -164,3 +164,14 @@ def test_negative_put_status_does_not_publish_manifest(store, monkeypatch):
         )
 
     assert store._store.get("req-put-fail:meta") == b""
+
+
+def test_config_without_local_hostname_resolves_on_each_host(monkeypatch):
+    monkeypatch.setenv("MOONCAKE_LOCAL_HOSTNAME", "10.0.0.7")
+    assert MooncakeStoreConfig.from_dict({}).local_hostname == "10.0.0.7"
+    monkeypatch.delenv("MOONCAKE_LOCAL_HOSTNAME")
+    monkeypatch.setattr("socket.gethostname", lambda: "node-3")
+    monkeypatch.setattr(
+        "socket.gethostbyname", lambda name: {"node-3": "10.0.0.3"}[name]
+    )
+    assert MooncakeStoreConfig.from_dict({}).local_hostname == "10.0.0.3"

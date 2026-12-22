@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import socket
 import time
 import zlib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import torch
@@ -73,11 +75,20 @@ def _check_store_result(operation: str, key: str, result: Any) -> None:
         )
 
 
+def host_address() -> str:
+    """Return ``MOONCAKE_LOCAL_HOSTNAME``, or else this host's IP address."""
+    return os.environ.get("MOONCAKE_LOCAL_HOSTNAME") or socket.gethostbyname(
+        socket.gethostname()
+    )
+
+
 @dataclass
 class MooncakeStoreConfig:
     """Connection settings, passed straight to ``MooncakeDistributedStore.setup``."""
 
-    local_hostname: str = "localhost"
+    # Resolved on each host, so one serialized config serves every node of a
+    # multi-node vLLM launch.
+    local_hostname: str = field(default_factory=host_address)
     metadata_server: str = "P2PHANDSHAKE"
     master_server_address: str = "127.0.0.1:50051"
     global_segment_size: int = 4 * 1024 * 1024 * 1024
