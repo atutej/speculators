@@ -301,6 +301,15 @@ class GenerationArgs(_Group):
         "consecutive samples exhaust all complete generate/load/validate attempts "
         "in one persistent DataLoader worker. A valid sample resets the counter.",
     )
+    generation_lookahead: int = Field(
+        default=0,
+        ge=0,
+        description="Samples to request from the vLLM endpoint ahead of the batches "
+        "the DataLoader holds, so the server is not limited to one request per "
+        "worker. The server's hidden-state store must hold this many samples plus "
+        "those the workers hold. 0 disables lookahead. Only applies if "
+        "--on-missing=generate.",
+    )
 
 
 class LossArgs(_Group):

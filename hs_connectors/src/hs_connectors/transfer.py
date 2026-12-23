@@ -6,7 +6,6 @@ import dataclasses
 import fcntl
 import os
 import shutil
-import socket
 import time
 from abc import ABC, abstractmethod
 from pathlib import Path
@@ -405,13 +404,8 @@ class MooncakeBackend(HiddenStatesBackend):
         args: argparse.Namespace,
         data_path: str,  # noqa: ARG004
     ) -> MooncakeTransfer:
-        local_hostname = os.environ.get(
-            "MOONCAKE_LOCAL_HOSTNAME"
-        ) or socket.gethostbyname(socket.gethostname())
-
         store = MooncakeHiddenStatesStore(
             MooncakeStoreConfig(
-                local_hostname=local_hostname,
                 metadata_server=args.mooncake_metadata_server,
                 master_server_address=args.mooncake_master,
                 global_segment_size=round(args.mooncake_global_segment_gib * 1024**3),
@@ -423,12 +417,7 @@ class MooncakeBackend(HiddenStatesBackend):
 
     @staticmethod
     def build_kv_transfer_config(args: argparse.Namespace) -> dict[str, Any]:
-        local_hostname = os.environ.get(
-            "MOONCAKE_LOCAL_HOSTNAME"
-        ) or socket.gethostbyname(socket.gethostname())
-
         mooncake_cfg = MooncakeStoreConfig(
-            local_hostname=local_hostname,
             metadata_server=args.mooncake_metadata_server,
             master_server_address=args.mooncake_master,
             global_segment_size=round(args.mooncake_global_segment_gib * 1024**3),

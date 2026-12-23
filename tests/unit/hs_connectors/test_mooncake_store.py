@@ -164,3 +164,14 @@ def test_negative_put_status_does_not_publish_manifest(store, monkeypatch):
         )
 
     assert store._store.get("req-put-fail:meta") == b""
+
+
+def test_config_without_local_hostname_resolves_on_each_host(monkeypatch):
+    monkeypatch.setenv("MOONCAKE_LOCAL_HOSTNAME", "10.0.0.7")
+    assert MooncakeStoreConfig.from_dict({}).local_hostname == "10.0.0.7"
+    monkeypatch.delenv("MOONCAKE_LOCAL_HOSTNAME")
+    # The address on the route to the master: loopback for a local master.
+    local = {"master_server_address": "127.0.0.1:50051"}
+    assert MooncakeStoreConfig.from_dict(local).local_hostname == "127.0.0.1"
+    explicit = {**local, "local_hostname": "10.0.0.9"}
+    assert MooncakeStoreConfig.from_dict(explicit).local_hostname == "10.0.0.9"

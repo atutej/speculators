@@ -1,6 +1,6 @@
 import logging
 import warnings
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, MutableMapping, Sequence
 from os import PathLike
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -18,6 +18,7 @@ from speculators.data_generation.vllm_client import (
     ClientItem,
     generate_hidden_states,
 )
+from speculators.train.generation_lookahead import take_prefetched_handle
 from speculators.train.noise_transforms import TransformTensors
 from speculators.train.recovery import (
     RECOVERY_METADATA_KEY,
@@ -198,6 +199,8 @@ class ArrowDataset(BaseDataset):
         self.model = model
         self.request_timeout = request_timeout
         self.max_retries = max_retries
+        # Set by GenerationLookahead: handles of samples already requested.
+        self.prefetched_handles: MutableMapping[int, str] | None = None
         self.generation_recovery = GenerationRecoveryGuard(
             retries=generation_validation_retries,
             max_consecutive_failures=max_consecutive_generation_failures,
@@ -244,13 +247,17 @@ class ArrowDataset(BaseDataset):
         try:
             if not self.client:
                 self._setup_client()
-            handle = generate_hidden_states(
-                self.client,  # type:ignore[arg-type]
-                self.model,  # type:ignore[arg-type]
-                client_item,
-                timeout=self.request_timeout,
-                max_retries=self.max_retries,
+            handle = take_prefetched_handle(
+                self.prefetched_handles, index, self.request_timeout
             )
+            if handle is None:
+                handle = generate_hidden_states(
+                    self.client,  # type:ignore[arg-type]
+                    self.model,  # type:ignore[arg-type]
+                    client_item,
+                    timeout=self.request_timeout,
+                    max_retries=self.max_retries,
+                )
 
             loaded_hs = self.transfer.get_generated(handle)
             if loaded_hs is None:

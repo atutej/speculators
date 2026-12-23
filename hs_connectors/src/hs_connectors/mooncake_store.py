@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import socket
 import time
 import zlib
 from dataclasses import dataclass
@@ -73,11 +75,30 @@ def _check_store_result(operation: str, key: str, result: Any) -> None:
         )
 
 
+def host_address(master_server_address: str) -> str:
+    """Return ``MOONCAKE_LOCAL_HOSTNAME``, or else this host's address on the
+    route to the master.
+
+    Hostname lookup can resolve to a loopback address inside containers, which
+    remote readers cannot reach.
+    """
+    configured = os.environ.get("MOONCAKE_LOCAL_HOSTNAME")
+    if configured:
+        return configured
+    host, _, port = master_server_address.rpartition(":")
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        # Connecting a UDP socket sends nothing; it only selects the route.
+        probe.connect((host, int(port)))
+        return probe.getsockname()[0]
+
+
 @dataclass
 class MooncakeStoreConfig:
     """Connection settings, passed straight to ``MooncakeDistributedStore.setup``."""
 
-    local_hostname: str = "localhost"
+    # Empty resolves on each host, so one serialized config serves every node
+    # of a multi-node vLLM launch.
+    local_hostname: str = ""
     metadata_server: str = "P2PHANDSHAKE"
     master_server_address: str = "127.0.0.1:50051"
     global_segment_size: int = 4 * 1024 * 1024 * 1024
@@ -85,6 +106,10 @@ class MooncakeStoreConfig:
     protocol: str = "tcp"
     device_name: str = ""
     num_writer_threads: int = 4
+
+    def __post_init__(self) -> None:
+        if not self.local_hostname:
+            self.local_hostname = host_address(self.master_server_address)
 
     @classmethod
     def from_dict(cls, d: dict | None) -> MooncakeStoreConfig:
